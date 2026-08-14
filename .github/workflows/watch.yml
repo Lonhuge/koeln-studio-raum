@@ -1,0 +1,56 @@
+name: Studio watcher
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"    # every 5 min (GitHub may space these out under load)
+  workflow_dispatch: {}
+
+concurrency:
+  group: studio-watch
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install deps
+        run: pip install --quiet requests beautifulsoup4 lxml
+      - name: Check for new studios
+        id: watch
+        run: python watch_studios.py
+      - name: Load email body
+        if: steps.watch.outputs.has_new == 'true'
+        run: |
+          {
+            echo "MAILBODY<<__EOF__"
+            cat new_studios.txt
+            echo "__EOF__"
+          } >> "$GITHUB_ENV"
+      - name: Email new studios
+        if: steps.watch.outputs.has_new == 'true'
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: smtp.gmail.com
+          server_port: 465
+          secure: true
+          username: ${{ secrets.MAIL_USERNAME }}
+          password: ${{ secrets.MAIL_PASSWORD }}
+          from: Studio Watcher <${{ secrets.MAIL_USERNAME }}>
+          # change this line if you want the alert somewhere else:
+          to: fionadoerich@gmail.com
+          subject: "üîä ${{ steps.watch.outputs.count }} neue(r) laute(r) Studio-Raum in K√∂ln"
+          body: ${{ env.MAILBODY }}
+      - name: Persist seen state
+        run: |
+          git config user.name "studio-watcher"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add seen_ids.json
+          git commit -m "watch: update seen studios [skip ci]" || echo "no changes"
+          git push
