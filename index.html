@@ -97,6 +97,16 @@ footer{margin-top:52px;padding-top:20px;border-top:1px solid var(--border);color
 footer b{color:var(--ink-soft)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+#immo-map{height:380px;position:relative;z-index:0;border:1px solid var(--border);
+  border-radius:12px;margin:22px 0 6px;box-shadow:var(--shadow);background:var(--surface-2)}
+.map-note{font-size:12px;color:var(--ink-faint);margin:0 0 8px;font-family:var(--mono,monospace)}
+.leaflet-popup-content{font-family:var(--sans,system-ui);font-size:13px;line-height:1.4}
+.leaflet-popup-content a{color:#D8850C;font-weight:600}
+</style>
+
 
 <div class="wrap">
   <header class="masthead">
@@ -109,7 +119,7 @@ footer b{color:var(--ink-soft)}
     Gewerbe / Industrie — am nächsten an „eigenes Gebäude, keine Nachbarn“.</p>
     <div class="stats" id="stats"></div>
   </header>
-  <div class="controls">
+  <div id="immo-map"></div><p class="map-note">📍 Marker = PLZ-Bereich (Portale nennen keine exakte Adresse) · Klick öffnet das Inserat</p><div class="controls">
     <div class="fg" id="bandFilters"><span class="glabel">Preis</span></div>
     <div class="fg" id="tagFilters"><span class="glabel">Eignung</span></div>
     <div class="fg"><button class="chip amber" id="budgetToggle" aria-pressed="false">≤ 1000 €</button></div>
@@ -213,4 +223,29 @@ document.getElementById('lbNext').onclick=()=>{LI++;showLb()};
 lb.addEventListener('click',e=>{if(e.target===lb)closeLb()});
 document.addEventListener('keydown',e=>{if(!lb.classList.contains('open'))return;if(e.key==='Escape')closeLb();else if(e.key==='ArrowLeft'){LI--;showLb()}else if(e.key==='ArrowRight'){LI++;showLb()}});
 render();
+
+;(function(){
+  var PLZ = {"50667": [50.938, 6.958], "50668": [50.949, 6.964], "50670": [50.951, 6.951], "50672": [50.943, 6.938], "50674": [50.93, 6.937], "50676": [50.928, 6.949], "50677": [50.921, 6.955], "50733": [50.968, 6.955], "50735": [50.973, 6.97], "50739": [50.983, 6.93], "50769": [51.045, 6.9], "50823": [50.951, 6.918], "50825": [50.955, 6.905], "50827": [50.962, 6.895], "50829": [50.965, 6.86], "50858": [50.93, 6.835], "50859": [50.945, 6.815], "50933": [50.938, 6.895], "50937": [50.917, 6.925], "50968": [50.908, 6.975], "50969": [50.905, 6.945], "50996": [50.878, 6.99], "50999": [50.865, 6.995], "51061": [51.0, 7.02], "51063": [50.968, 7.01], "51067": [50.985, 7.03], "51069": [51.02, 7.03], "51103": [50.94, 7.01], "51105": [50.918, 7.01], "51107": [50.93, 7.045], "51109": [50.95, 7.055], "51143": [50.875, 7.045], "51145": [50.855, 7.075], "51147": [50.868, 7.065], "51149": [50.885, 7.02]};
+  var el = document.getElementById('immo-map');
+  if(!el || !window.L || typeof DATA === 'undefined') return;
+  var map = L.map('immo-map', {scrollWheelZoom:false});
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+    {maxZoom:18, attribution:'© OpenStreetMap-Mitwirkende'}).addTo(map);
+  var pts=[], seen={};
+  DATA.forEach(function(d){
+    var c = PLZ[d.plz]; if(!c) return;
+    var k = (seen[d.plz] = (seen[d.plz]||0)+1);
+    var ang = k*2.3999, r = 0.0018*Math.sqrt(k);          // golden-angle spiral within the PLZ
+    var lat = c[0]+r*Math.cos(ang), lon = c[1]+r*Math.sin(ang);
+    var price = (d.price!=null) ? new Intl.NumberFormat('de-DE').format(d.price)+' \u20ac' : 'Preis a.A.';
+    var t = (d.title||'').replace(/</g,'&lt;').slice(0,90);
+    var m = L.circleMarker([lat,lon], {radius:7, color:'#fff', weight:2,
+              fillColor:'#D8850C', fillOpacity:0.9});
+    m.bindPopup('<b>'+price+'</b> \u00b7 '+(d.plz||'')+'<br>'+t+
+      '<br><a href="'+d.url+'" target="_blank" rel="noopener">Inserat \u00f6ffnen \u2197</a>');
+    m.addTo(map); pts.push([lat,lon]);
+  });
+  if(pts.length) map.fitBounds(pts, {padding:[30,30], maxZoom:14});
+  else map.setView([50.94,6.96], 11);
+})();
 </script>
