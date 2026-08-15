@@ -233,15 +233,15 @@ render();
     {maxZoom:18, attribution:'© OpenStreetMap-Mitwirkende'}).addTo(map);
   var pts=[], seen={};
   DATA.forEach(function(d){
-    var c = PLZ[d.plz]; if(!c) return;
-    var k = (seen[d.plz] = (seen[d.plz]||0)+1);
+    var plz = d.plz || (d.location && (String(d.location).match(/\b(\d{5})\b/)||[])[1]); var c = PLZ[plz]; if(!c) return;
+    var k = (seen[plz] = (seen[plz]||0)+1);
     var ang = k*2.3999, r = 0.0018*Math.sqrt(k);          // golden-angle spiral within the PLZ
     var lat = c[0]+r*Math.cos(ang), lon = c[1]+r*Math.sin(ang);
     var price = (d.price!=null) ? new Intl.NumberFormat('de-DE').format(d.price)+' \u20ac' : 'Preis a.A.';
     var t = (d.title||'').replace(/</g,'&lt;').slice(0,90);
     var m = window.L.circleMarker([lat,lon], {radius:7, color:'#fff', weight:2,
               fillColor:'#D8850C', fillOpacity:0.9});
-    m.bindPopup('<b>'+price+'</b> \u00b7 '+(d.plz||'')+'<br>'+t+
+    m.bindPopup('<b>'+price+'</b> \u00b7 '+(plz||'')+'<br>'+t+
       '<br><a href="'+d.url+'" target="_blank" rel="noopener">Inserat \u00f6ffnen \u2197</a>');
     m.addTo(map); pts.push([lat,lon]);
   });
